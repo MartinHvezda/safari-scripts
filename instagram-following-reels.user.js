@@ -15,7 +15,6 @@
         const style = document.createElement('style');
         style.textContent = `
             a[href="/reels/"],
-            a[href="/reels/"] ~ *,
             li:has(a[href="/reels/"]) {
                 display: none !important;
             }
