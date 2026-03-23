@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube - Hide Shorts Shelf
 // @namespace    martin.youtube.hide.shorts.shelf
-// @version      2.2.0
+// @version      2.3.0
 // @description  Hides the Shorts shelf from the YouTube home feed
 // @match        https://www.youtube.com/*
 // @run-at       document-start
@@ -28,7 +28,7 @@
     style.textContent = `
       ytd-reel-shelf-renderer,
       ytd-rich-section-renderer:has(ytd-reel-shelf-renderer),
-      ytm-rich-section-renderer:has(ytm-shorts-lockup-view-model) {
+      ytm-rich-section-renderer:has(a[href^="/shorts/"]) {
         display: none !important;
       }
     `;
@@ -49,11 +49,15 @@
       hideElement(section);
     }
 
-    // Mobile: Shorts shelf uses ytm-shorts-lockup-view-model inside ytm-rich-section-renderer
-    const mobileShortsItems = root.querySelectorAll('ytm-shorts-lockup-view-model');
-    for (const item of mobileShortsItems) {
-      const section = item.closest('ytm-rich-section-renderer') || item;
-      hideElement(section);
+    // Mobile: anchor on Shorts links, which are stable and unique to the Shorts shelf
+    const shortsLinks = root.querySelectorAll('a[href^="/shorts/"]');
+    const seenSections = new Set();
+    for (const link of shortsLinks) {
+      const section = link.closest('ytm-rich-section-renderer');
+      if (section && !seenSections.has(section)) {
+        seenSections.add(section);
+        hideElement(section);
+      }
     }
 
     // Fallback: hide rich sections whose title text is "Shorts"
