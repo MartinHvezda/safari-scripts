@@ -24,4 +24,27 @@
 
     injectReelsNavCSS();
 
+    let followingClicked = false;
+
+    function switchToFollowing() {
+        if (window.location.pathname !== '/') return;
+        if (followingClicked) return;
+
+        const tabs = document.querySelectorAll('[role="tab"]');
+        for (const tab of tabs) {
+            if (tab.textContent.trim() === 'Following') {
+                if (tab.getAttribute('aria-selected') !== 'true') {
+                    tab.click();
+                    followingClicked = true;
+                } else {
+                    // Already on Following — just set the flag
+                    followingClicked = true;
+                }
+                return;
+            }
+        }
+    }
+
+    setTimeout(switchToFollowing, 500);
+
 })();
