@@ -1,98 +1,186 @@
 // ==UserScript==
-// @name         Instagram: Following Feed + Hide Reels
-// @namespace    https://instagram.com
-// @version      1.0
-// @description  Auto-switch to Following feed and hide all Reels on Instagram
+// @name         Instagram Following Feed Redirect + Hide Reels
+// @namespace    martin.instagram.following
+// @version      1.0.0
+// @description  Redirect Instagram home to ?variant=following and hide reels UI on SPA navigation
 // @match        https://www.instagram.com/*
-// @run-at       document-idle
+// @run-at       document-start
+// @inject-into  content
 // @grant        none
 // ==/UserScript==
 
 (function () {
-    'use strict';
+  'use strict';
 
-    function injectReelsNavCSS() {
-        const style = document.createElement('style');
-        style.textContent = `
-            a[href="/reels/"],
-            li:has(a[href="/reels/"]) {
-                display: none !important;
-            }
-        `;
-        document.head.appendChild(style);
+  const DEBUG = false;
+  const HOME_PATHS = ['/', ''];
+
+  function log(...args) {
+    if (DEBUG) console.log('[IG Following Redirect]', ...args);
+  }
+
+  function isHomePage(url = new URL(location.href)) {
+    return HOME_PATHS.includes(url.pathname);
+  }
+
+  function hasFollowingVariant(url = new URL(location.href)) {
+    return url.searchParams.get('variant') === 'following';
+  }
+
+  function redirectToFollowing() {
+    const url = new URL(location.href);
+
+    if (!isHomePage(url)) return;
+    if (hasFollowingVariant(url)) return;
+
+    url.searchParams.set('variant', 'following');
+    log('Redirecting to', url.toString());
+
+    // replaceState avoids polluting history
+    location.replace(url.toString());
+  }
+
+  function removeReelElements(root = document) {
+    // Hide links/cards/buttons that point to reels
+    const selectors = [
+      'a[href^="/reels/"]',
+      'a[href*="/reel/"]',
+      'a[href*="/reels/"]',
+      'a[href="/reels/"]',
+      'a[href="/reels"]',
+      'a[href*="reels"]',
+      'a[role="link"][href*="/reel/"]',
+      'a[role="link"][href*="/reels/"]'
+    ];
+
+    for (const selector of selectors) {
+      root.querySelectorAll(selector).forEach((el) => {
+        const container =
+          el.closest('article') ||
+          el.closest('div[role="button"]') ||
+          el.closest('section') ||
+          el.closest('div');
+        (container || el).style.setProperty('display', 'none', 'important');
+      });
     }
 
-    injectReelsNavCSS();
+    // Hide nav items or labels mentioning Reels
+    const textCandidates = root.querySelectorAll('a, div, span');
+    for (const el of textCandidates) {
+      const text = (el.textContent || '').trim();
+      if (!text) continue;
 
-    // On initial load: if on home without variant=following, redirect immediately
-    if (window.location.pathname === '/' && !window.location.search.includes('variant=following')) {
-        window.location.replace('/?variant=following');
-    }
-
-    function isReelArticle(article) {
-        // Strategy 1: contains a link to a reel
-        if (article.querySelector('a[href*="/reel/"]')) return true;
-
-        // Strategy 2: contains an SVG labelled as a reel
-        for (const svg of article.querySelectorAll('svg[aria-label]')) {
-            if (/reel/i.test(svg.getAttribute('aria-label'))) return true;
+      if (/^reels?$/i.test(text)) {
+        const container =
+          el.closest('a') ||
+          el.closest('div[role="button"]') ||
+          el.closest('li') ||
+          el.closest('div');
+        if (container) {
+          container.style.setProperty('display', 'none', 'important');
         }
-
-        return false;
+      }
     }
+  }
 
-    function findReelCarouselRoot(labelEl) {
-        // Walk up until we find an ancestor whose parent also contains <article> elements
-        // (meaning this ancestor is at feed level). Cap at 15 levels.
-        let el = labelEl.parentElement;
-        for (let i = 0; i < 15; i++) {
-            if (!el || el === document.body) break;
-            if (el.parentElement && el.parentElement.querySelector('article')) {
-                return el;
-            }
-            el = el.parentElement;
-        }
-        return labelEl; // fallback: hide the label element itself
-    }
+  function injectCSS() {
+    const css = `
+      a[href^="/reels/"],
+      a[href*="/reel/"],
+      a[href*="/reels/"],
+      a[href="/reels/"],
+      a[href="/reels"] {
+        display: none !important;
+        visibility: hidden !important;
+      }
+    `;
 
-    function hideReels() {
-        // Hide reel articles
-        for (const article of document.querySelectorAll('article:not([data-reel-checked])')) {
-            article.dataset.reelChecked = 'true';
-            if (isReelArticle(article)) {
-                article.style.setProperty('display', 'none', 'important');
-            }
-        }
+    const style = document.createElement('style');
+    style.id = 'martin-ig-hide-reels';
+    style.textContent = css;
 
-        // Hide "Reels for you" carousels
-        for (const el of document.querySelectorAll('span, h1, h2, h3')) {
-            if (el.dataset.reelChecked) continue;
-            const text = el.textContent.trim();
-            if (text === 'Reels' || text === 'Reels for you') {
-                el.dataset.reelChecked = 'true';
-                const root = findReelCarouselRoot(el);
-                root.style.setProperty('display', 'none', 'important');
-            }
-        }
-    }
+    const append = () => {
+      if (!document.getElementById(style.id)) {
+        (document.head || document.documentElement).appendChild(style);
+      }
+    };
 
-    hideReels();
+    append();
+    new MutationObserver(append).observe(document.documentElement, {
+      childList: true,
+      subtree: true
+    });
+  }
 
-    // MutationObserver to catch lazy-loaded content
-    if (document.body) {
-        let hideReelsTimer;
-        const observer = new MutationObserver(() => {
-            clearTimeout(hideReelsTimer);
-            hideReelsTimer = setTimeout(hideReels, 100);
-        });
-        observer.observe(document.body, { childList: true, subtree: true });
-    }
+  let scheduled = false;
 
-    // Poll every 500ms: if on home without ?variant=following, redirect to it
+  function scheduleApply() {
+    if (scheduled) return;
+    scheduled = true;
+
+    requestAnimationFrame(() => {
+      scheduled = false;
+      try {
+        redirectToFollowing();
+        removeReelElements(document);
+      } catch (e) {
+        console.error('[IG Following Redirect] Error:', e);
+      }
+    });
+  }
+
+  function patchHistory() {
+    const originalPushState = history.pushState;
+    const originalReplaceState = history.replaceState;
+
+    history.pushState = function (...args) {
+      const result = originalPushState.apply(this, args);
+      setTimeout(scheduleApply, 0);
+      return result;
+    };
+
+    history.replaceState = function (...args) {
+      const result = originalReplaceState.apply(this, args);
+      setTimeout(scheduleApply, 0);
+      return result;
+    };
+
+    window.addEventListener('popstate', scheduleApply, true);
+    window.addEventListener('hashchange', scheduleApply, true);
+  }
+
+  function observeDom() {
+    const observer = new MutationObserver(() => {
+      scheduleApply();
+    });
+
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true
+    });
+  }
+
+  function bootstrap() {
+    injectCSS();
+    patchHistory();
+    observeDom();
+
+    // Initial runs
+    scheduleApply();
+    setTimeout(scheduleApply, 300);
+    setTimeout(scheduleApply, 1000);
     setInterval(() => {
-        if (window.location.pathname === '/' && !window.location.search.includes('variant=following')) {
-            window.location.replace('/?variant=following');
-        }
-    }, 500);
+      // Safety net for cases where Instagram internally rewrites state
+      if (isHomePage() && !hasFollowingVariant()) {
+        redirectToFollowing();
+      }
+      removeReelElements(document);
+    }, 1500);
+  }
 
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootstrap, { once: true });
+  } else {
+    bootstrap();
+  }
 })();
