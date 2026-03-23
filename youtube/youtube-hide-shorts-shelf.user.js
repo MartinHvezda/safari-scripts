@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube - Hide Shorts Shelf
 // @namespace    martin.youtube.hide.shorts.shelf
-// @version      2.3.0
+// @version      2.4.0
 // @description  Hides the Shorts shelf from the YouTube home feed
 // @match        https://www.youtube.com/*
 // @run-at       document-start
@@ -27,8 +27,9 @@
     style.id = STYLE_ID;
     style.textContent = `
       ytd-reel-shelf-renderer,
+      ytd-rich-shelf-renderer[is-shorts],
       ytd-rich-section-renderer:has(ytd-reel-shelf-renderer),
-      ytm-rich-section-renderer:has(a[href^="/shorts/"]) {
+      ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]) {
         display: none !important;
       }
     `;
@@ -42,22 +43,12 @@
   }
 
   function scan(root = document) {
-    // Desktop: hide by element type
-    const shelves = root.querySelectorAll('ytd-reel-shelf-renderer');
+    // Hide by shelf element — covers both desktop (ytd-reel-shelf-renderer)
+    // and mobile (ytd-rich-shelf-renderer[is-shorts])
+    const shelves = root.querySelectorAll('ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts]');
     for (const shelf of shelves) {
       const section = shelf.closest('ytd-rich-section-renderer') || shelf;
       hideElement(section);
-    }
-
-    // Mobile: anchor on Shorts links, which are stable and unique to the Shorts shelf
-    const shortsLinks = root.querySelectorAll('a[href^="/shorts/"]');
-    const seenSections = new Set();
-    for (const link of shortsLinks) {
-      const section = link.closest('ytm-rich-section-renderer');
-      if (section && !seenSections.has(section)) {
-        seenSections.add(section);
-        hideElement(section);
-      }
     }
 
     // Fallback: hide rich sections whose title text is "Shorts"
