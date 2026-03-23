@@ -47,4 +47,53 @@
 
     setTimeout(switchToFollowing, 500);
 
+    function isReelArticle(article) {
+        // Strategy 1: contains a link to a reel
+        if (article.querySelector('a[href*="/reel/"]')) return true;
+
+        // Strategy 2: contains an SVG labelled as a reel
+        for (const svg of article.querySelectorAll('svg[aria-label]')) {
+            if (/reel/i.test(svg.getAttribute('aria-label'))) return true;
+        }
+
+        return false;
+    }
+
+    function findReelCarouselRoot(labelEl) {
+        // Walk up until we find an ancestor whose parent also contains <article> elements
+        // (meaning this ancestor is at feed level). Cap at 15 levels.
+        let el = labelEl.parentElement;
+        for (let i = 0; i < 15; i++) {
+            if (!el || el === document.body) break;
+            if (el.parentElement && el.parentElement.querySelector('article')) {
+                return el;
+            }
+            el = el.parentElement;
+        }
+        return labelEl; // fallback: hide the label element itself
+    }
+
+    function hideReels() {
+        // Hide reel articles
+        for (const article of document.querySelectorAll('article:not([data-reel-checked])')) {
+            article.dataset.reelChecked = 'true';
+            if (isReelArticle(article)) {
+                article.style.setProperty('display', 'none', 'important');
+            }
+        }
+
+        // Hide "Reels for you" carousels
+        for (const el of document.querySelectorAll('span, h1, h2, h3')) {
+            if (el.dataset.reelChecked) continue;
+            const text = el.textContent.trim();
+            if (text === 'Reels' || text === 'Reels for you') {
+                el.dataset.reelChecked = 'true';
+                const root = findReelCarouselRoot(el);
+                root.style.setProperty('display', 'none', 'important');
+            }
+        }
+    }
+
+    hideReels();
+
 })();
