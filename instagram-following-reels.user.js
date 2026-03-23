@@ -98,7 +98,11 @@
 
     // MutationObserver to catch lazy-loaded content
     if (document.body) {
-        const observer = new MutationObserver(hideReels);
+        let hideReelsTimer;
+        const observer = new MutationObserver(() => {
+            clearTimeout(hideReelsTimer);
+            hideReelsTimer = setTimeout(hideReels, 100);
+        });
         observer.observe(document.body, { childList: true, subtree: true });
     }
 
