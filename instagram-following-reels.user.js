@@ -96,4 +96,24 @@
 
     hideReels();
 
+    // MutationObserver to catch lazy-loaded content
+    if (document.body) {
+        const observer = new MutationObserver(hideReels);
+        observer.observe(document.body, { childList: true, subtree: true });
+    }
+
+    // SPA navigation handler
+    function onNavigate() {
+        followingClicked = false;
+        setTimeout(switchToFollowing, 500);
+    }
+
+    const _pushState = history.pushState.bind(history);
+    history.pushState = function (...args) {
+        _pushState(...args);
+        onNavigate();
+    };
+
+    window.addEventListener('popstate', onNavigate);
+
 })();
