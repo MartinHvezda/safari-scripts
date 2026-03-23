@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube - Hide Shorts Shelf
 // @namespace    martin.youtube.hide.shorts.shelf
-// @version      2.0.0
+// @version      2.1.0
 // @description  Hides the Shorts shelf from the YouTube home feed
 // @match        https://www.youtube.com/*
 // @run-at       document-start
@@ -27,7 +27,8 @@
     style.id = STYLE_ID;
     style.textContent = `
       ytd-reel-shelf-renderer,
-      ytd-rich-section-renderer:has(ytd-reel-shelf-renderer) {
+      ytd-rich-section-renderer:has(ytd-reel-shelf-renderer),
+      ytm-reel-shelf-renderer {
         display: none !important;
       }
     `;
@@ -41,10 +42,10 @@
   }
 
   function scan(root = document) {
-    // Hide by element type — covers the known Shorts shelf element
-    const shelves = root.querySelectorAll('ytd-reel-shelf-renderer');
+    // Hide by element type — covers desktop (ytd-*) and mobile (ytm-*) Shorts shelf
+    const shelves = root.querySelectorAll('ytd-reel-shelf-renderer, ytm-reel-shelf-renderer');
     for (const shelf of shelves) {
-      const section = shelf.closest('ytd-rich-section-renderer') || shelf;
+      const section = shelf.closest('ytd-rich-section-renderer, ytm-rich-section-renderer') || shelf;
       hideElement(section);
     }
 
