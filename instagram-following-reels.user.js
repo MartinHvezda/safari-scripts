@@ -88,25 +88,11 @@
         observer.observe(document.body, { childList: true, subtree: true });
     }
 
-    // Intercept SPA navigation to home: inject variant=following before Instagram's router sees it
-    const _pushState = history.pushState.bind(history);
-    history.pushState = function (...args) {
-        if (args[2] != null) {
-            try {
-                const url = new URL(String(args[2]), location.href);
-                if (url.pathname === '/' && url.search === '') {
-                    args[2] = '/?variant=following';
-                }
-            } catch (e) {}
-        }
-        _pushState(...args);
-    };
-
-    // Handle browser back/forward: if landed on home without variant, redirect
-    window.addEventListener('popstate', () => {
+    // Poll every 500ms: if on home without ?variant=following, redirect to it
+    setInterval(() => {
         if (window.location.pathname === '/' && !window.location.search.includes('variant=following')) {
             window.location.replace('/?variant=following');
         }
-    });
+    }, 500);
 
 })();
