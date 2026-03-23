@@ -24,34 +24,10 @@
 
     injectReelsNavCSS();
 
-    let followingClicked = false;
-
-    function switchToFollowing() {
-        if (window.location.pathname !== '/') return;
-
-        // Ensure URL has ?variant=following — Instagram uses this to load the Following feed
-        if (!window.location.search.includes('variant=following')) {
-            history.replaceState(null, '', '/?variant=following');
-        }
-
-        if (followingClicked) return;
-
-        const tabs = document.querySelectorAll('[role="tab"]');
-        for (const tab of tabs) {
-            if (tab.textContent.trim() === 'Following') {
-                if (tab.getAttribute('aria-selected') !== 'true') {
-                    tab.click();
-                    followingClicked = true;
-                } else {
-                    // Already on Following — just set the flag
-                    followingClicked = true;
-                }
-                return;
-            }
-        }
+    // On initial load: if on home without variant=following, redirect immediately
+    if (window.location.pathname === '/' && !window.location.search.includes('variant=following')) {
+        window.location.replace('/?variant=following');
     }
-
-    setTimeout(switchToFollowing, 500);
 
     function isReelArticle(article) {
         // Strategy 1: contains a link to a reel
@@ -107,26 +83,30 @@
         let hideReelsTimer;
         const observer = new MutationObserver(() => {
             clearTimeout(hideReelsTimer);
-            hideReelsTimer = setTimeout(() => {
-                hideReels();
-                switchToFollowing();
-            }, 100);
+            hideReelsTimer = setTimeout(hideReels, 100);
         });
         observer.observe(document.body, { childList: true, subtree: true });
     }
 
-    // SPA navigation handler
-    function onNavigate() {
-        followingClicked = false;
-        setTimeout(switchToFollowing, 500);
-    }
-
+    // Intercept SPA navigation to home: inject variant=following before Instagram's router sees it
     const _pushState = history.pushState.bind(history);
     history.pushState = function (...args) {
+        if (args[2] != null) {
+            try {
+                const url = new URL(String(args[2]), location.href);
+                if (url.pathname === '/' && url.search === '') {
+                    args[2] = '/?variant=following';
+                }
+            } catch (e) {}
+        }
         _pushState(...args);
-        onNavigate();
     };
 
-    window.addEventListener('popstate', onNavigate);
+    // Handle browser back/forward: if landed on home without variant, redirect
+    window.addEventListener('popstate', () => {
+        if (window.location.pathname === '/' && !window.location.search.includes('variant=following')) {
+            window.location.replace('/?variant=following');
+        }
+    });
 
 })();
