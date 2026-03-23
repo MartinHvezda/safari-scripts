@@ -28,6 +28,12 @@
 
     function switchToFollowing() {
         if (window.location.pathname !== '/') return;
+
+        // Ensure URL has ?variant=following — Instagram uses this to load the Following feed
+        if (!window.location.search.includes('variant=following')) {
+            history.replaceState(null, '', '/?variant=following');
+        }
+
         if (followingClicked) return;
 
         const tabs = document.querySelectorAll('[role="tab"]');
@@ -101,7 +107,10 @@
         let hideReelsTimer;
         const observer = new MutationObserver(() => {
             clearTimeout(hideReelsTimer);
-            hideReelsTimer = setTimeout(hideReels, 100);
+            hideReelsTimer = setTimeout(() => {
+                hideReels();
+                switchToFollowing();
+            }, 100);
         });
         observer.observe(document.body, { childList: true, subtree: true });
     }
