@@ -11,4 +11,18 @@
 (function () {
     'use strict';
 
+    function injectReelsNavCSS() {
+        const style = document.createElement('style');
+        style.textContent = `
+            a[href="/reels/"],
+            a[href="/reels/"] ~ *,
+            li:has(a[href="/reels/"]) {
+                display: none !important;
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    injectReelsNavCSS();
+
 })();
